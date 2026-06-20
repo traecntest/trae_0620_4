@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能数据分析助手</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            display: flex;
+            width: 100%;
+            max-width: 1400px;
+            height: 90vh;
+            background: #fff;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .quick-queries {
+            flex: 1;
+        }
+
+        .section-title {
+            font-size: 13px;
+            color: #8b8b9e;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .query-item {
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 13px;
+            line-height: 1.4;
+            border: 1px solid transparent;
+        }
+
+        .query-item:hover {
+            background: rgba(102, 126, 234, 0.2);
+            border-color: rgba(102, 126, 234, 0.5);
+        }
+
+        .session-info {
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 12px;
+            color: #8b8b9e;
+        }
+
+        .session-id {
+            font-family: monospace;
+            font-size: 11px;
+            word-break: break-all;
+            margin-top: 6px;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            padding: 20px 30px;
+            border-bottom: 1px solid #f0f0f0;
+            background: #fafafa;
+        }
+
+        .header h1 {
+            font-size: 22px;
+            color: #1a1a2e;
+            margin-bottom: 4px;
+        }
+
+        .header p {
+            font-size: 13px;
+            color: #888;
+        }
+
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 30px;
+            background: #f9fafb;
+        }
+
+        .chat-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .chat-container::-webkit-scrollbar-thumb {
+            background: #ddd;
+            border-radius: 3px;
+        }
+
+        .message {
+            margin-bottom: 24px;
+            display: flex;
+            gap: 12px;
+        }
+
+        .message.user {
+            flex-direction: row-reverse;
+        }
+
+        .avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .message.user .avatar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+        }
+
+        .message.assistant .avatar {
+            background: #f0f0f0;
+        }
+
+        .message-content {
+            max-width: 75%;
+        }
+
+        .message.user .message-content {
+            text-align: right;
+        }
+
+        .message-bubble {
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.6;
+            word-wrap: break-word;
+        }
+
+        .message.user .message-bubble {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border-top-right-radius: 4px;
+        }
+
+        .message.assistant .message-bubble {
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-top-left-radius: 4px;
+            color: #333;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .result-card {
+            margin-top: 12px;
+            background: #fff;
+            border-radius: 12px;
+            border: 1px solid #e5e7eb;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .chart-container {
+            width: 100%;
+            height: 320px;
+            background: #fff;
+        }
+
+        .result-tabs {
+            display: flex;
+            border-bottom: 1px solid #e5e7eb;
+            background: #f9fafb;
+        }
+
+        .result-tab {
+            padding: 10px 20px;
+            font-size: 13px;
+            color: #666;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .result-tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+            background: #fff;
+        }
+
+        .result-panel {
+            padding: 16px;
+            display: none;
+        }
+
+        .result-panel.active {
+            display: block;
+        }
+
+        .insights-text {
+            font-size: 13px;
+            line-height: 1.8;
+            color: #444;
+            white-space: pre-wrap;
+        }
+
+        .sql-code {
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            background: #1e1e2e;
+            color: #cdd6f4;
+            padding: 14px;
+            border-radius: 8px;
+            overflow-x: auto;
+            line-height: 1.5;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        .data-table th {
+            background: #f9fafb;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .data-table tr:hover {
+            background: #f9fafb;
+        }
+
+        .input-area {
+            padding: 20px 30px;
+            border-top: 1px solid #f0f0f0;
+            background: #fff;
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .input-box {
+            flex: 1;
+            position: relative;
+        }
+
+        .input-box textarea {
+            width: 100%;
+            min-height: 48px;
+            max-height: 120px;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 14px;
+            font-family: inherit;
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s;
+            line-height: 1.5;
+        }
+
+        .input-box textarea:focus {
+            border-color: #667eea;
+        }
+
+        .send-btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            height: 48px;
+        }
+
+        .send-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 12px 16px;
+        }
+
+        .typing-indicator span {
+            width: 8px;
+            height: 8px;
+            background: #bbb;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% {
+                transform: translateY(0);
+                opacity: 0.4;
+            }
+            30% {
+                transform: translateY(-6px);
+                opacity: 1;
+            }
+        }
+
+        .error-message {
+            color: #e74c3c;
+            background: #fdf0ef;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        .suggestion-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .suggestion-tag {
+            padding: 6px 12px;
+            background: #f0f4ff;
+            color: #667eea;
+            border-radius: 16px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .suggestion-tag:hover {
+            background: #667eea;
+            color: #fff;
+        }
+
+        .meta-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background: #e8f5e9;
+            color: #2e7d32;
+            border-radius: 4px;
+            font-size: 11px;
+            margin-right: 6px;
+        }
+
+        .meta-badge.warn {
+            background: #fff3e0;
+            color: #e65100;
+        }
+
+        @media (max-width: 1024px) {
+            .sidebar {
+                display: none;
+            }
+            .message-content {
+                max-width: 85%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <div class="logo">
+                <div class="logo-icon">📊</div>
+                <span>数据助手</span>
+            </div>
+
+            <div class="quick-queries">
+                <div class="section-title">快捷查询</div>
+                <div class="query-item" onclick="quickQuery('近三个月华东区各城市销售额同比增长多少？')">
+                    近三个月华东区各城市销售额同比增长
+                </div>
+                <div class="query-item" onclick="quickQuery('今年各产品品类的销售额是多少？')">
+                    今年各产品品类销售额
+                </div>
+                <div class="query-item" onclick="quickQuery('销售额TOP10的城市排名')">
+                    销售额TOP10城市排名
+                </div>
+                <div class="query-item" onclick="quickQuery('各销售渠道的利润占比')">
+                    各销售渠道利润占比
+                </div>
+                <div class="query-item" onclick="quickQuery('近一年销售额趋势分析')">
+                    近一年销售额趋势分析
+                </div>
+                <div class="query-item" onclick="quickQuery('各客户等级的平均消费金额')">
+                    各客户等级平均消费金额
+                </div>
+            </div>
+
+            <div class="session-info">
+                <div class="section-title">当前会话</div>
+                <div class="session-id" id="sessionId">暂无</div>
+                <button onclick="clearSession()" style="margin-top: 12px; padding: 8px 16px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 6px; cursor: pointer; font-size: 12px; width: 100%;">
+                    新建会话
+                </button>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="header">
+                <h1>🤖 智能数据分析助手</h1>
+                <p>用自然语言提问，自动完成数据理解、分析执行、结果解释与可视化展示</p>
+            </div>
+
+            <div class="chat-container" id="chatContainer">
+                <div class="message assistant">
+                    <div class="avatar">🤖</div>
+                    <div class="message-content">
+                        <div class="message-bubble">
+                            您好！我是您的智能数据分析助手 👋<br><br>
+                            您可以用自然语言向我提问，例如：<br>
+                            • 近三个月销售额是多少？<br>
+                            • 各城市销售排名<br>
+                            • 利润同比增长率<br><br>
+                            支持多轮对话，上下文自动理解，还会生成图表和洞察分析哦！
+                            <div class="suggestion-tags" style="margin-top: 12px;">
+                                <span class="suggestion-tag" onclick="quickQuery('近三个月销售额')">近三个月销售额</span>
+                                <span class="suggestion-tag" onclick="quickQuery('各城市销售排名')">各城市销售排名</span>
+                                <span class="suggestion-tag" onclick="quickQuery('产品品类占比')">产品品类占比</span>
+                                <span class="suggestion-tag" onclick="quickQuery('销售趋势分析')">销售趋势分析</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <div class="input-wrapper">
+                    <div class="input-box">
+                        <textarea id="queryInput" placeholder="请输入您的数据分析问题..." rows="1"
+                                  onkeydown="handleKeyDown(event)"></textarea>
+                    </div>
+                    <button class="send-btn" id="sendBtn" onclick="sendQuery()">发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentSessionId = null;
+        let chartInstances = {};
+        let messageCount = 0;
+
+        function quickQuery(query) {
+            document.getElementById('queryInput').value = query;
+            sendQuery();
+        }
+
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendQuery();
+            }
+        }
+
+        function sendQuery() {
+            const input = document.getElementById('queryInput');
+            const query = input.value.trim();
+
+            if (!query) return;
+
+            addUserMessage(query);
+            input.value = '';
+            input.style.height = 'auto';
+
+            showTypingIndicator();
+            document.getElementById('sendBtn').disabled = true;
+
+            fetch('/api/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    query: query,
+                    session_id: currentSessionId
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideTypingIndicator();
+                document.getElementById('sendBtn').disabled = false;
+
+                if (data.session_id) {
+                    currentSessionId = data.session_id;
+                    document.getElementById('sessionId').textContent = currentSessionId.slice(0, 20) + '...';
+                }
+
+                addAssistantMessage(data);
+            })
+            .catch(error => {
+                hideTypingIndicator();
+                document.getElementById('sendBtn').disabled = false;
+                addErrorMessage('请求失败：' + error.message);
+            });
+        }
+
+        function addUserMessage(text) {
+            const container = document.getElementById('chatContainer');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message user';
+            msgDiv.innerHTML = `
+                <div class="avatar">👤</div>
+                <div class="message-content">
+                    <div class="message-bubble">${escapeHtml(text)}</div>
+                </div>
+            `;
+            container.appendChild(msgDiv);
+            scrollToBottom();
+        }
+
+        function addAssistantMessage(data) {
+            const container = document.getElementById('chatContainer');
+            const msgId = 'msg_' + (++messageCount);
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message assistant';
+            msgDiv.id = msgId;
+
+            let resultHtml = '';
+
+            if (data.success && data.chart_config) {
+                const chartId = 'chart_' + msgId;
+                resultHtml = `
+                    <div class="result-card">
+                        <div class="result-tabs">
+                            <div class="result-tab active" onclick="switchTab('${msgId}', 'chart')">📊 图表</div>
+                            <div class="result-tab" onclick="switchTab('${msgId}', 'insights')">💡 洞察</div>
+                            <div class="result-tab" onclick="switchTab('${msgId}', 'data')">📋 数据</div>
+                            <div class="result-tab" onclick="switchTab('${msgId}', 'sql')">💻 SQL</div>
+                        </div>
+                        <div class="result-panel active" id="${msgId}_chart">
+                            <div class="chart-container" id="${chartId}"></div>
+                        </div>
+                        <div class="result-panel" id="${msgId}_insights">
+                            <div class="insights-text">${formatInsights(data.insights)}</div>
+                        </div>
+                        <div class="result-panel" id="${msgId}_data">
+                            ${renderDataTable(data.query_result)}
+                        </div>
+                        <div class="result-panel" id="${msgId}_sql">
+                            <pre class="sql-code">${escapeHtml(data.sql || '')}</pre>
+                        </div>
+                    </div>
+                `;
+            } else if (data.error) {
+                resultHtml = `<div class="error-message">${escapeHtml(data.error)}</div>`;
+            }
+
+            msgDiv.innerHTML = `
+                <div class="avatar">🤖</div>
+                <div class="message-content">
+                    <div class="message-bubble">${escapeHtml(data.answer || '处理完成')}</div>
+                    ${resultHtml}
+                </div>
+            `;
+
+            container.appendChild(msgDiv);
+            scrollToBottom();
+
+            if (data.success && data.chart_config) {
+                setTimeout(() => {
+                    renderChart('chart_' + msgId, data.chart_config);
+                }, 100);
+            }
+        }
+
+        function showTypingIndicator() {
+            const container = document.getElementById('chatContainer');
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'message assistant';
+            typingDiv.id = 'typingIndicator';
+            typingDiv.innerHTML = `
+                <div class="avatar">🤖</div>
+                <div class="message-content">
+                    <div class="message-bubble">
+                        <div class="typing-indicator">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(typingDiv);
+            scrollToBottom();
+        }
+
+        function hideTypingIndicator() {
+            const indicator = document.getElementById('typingIndicator');
+            if (indicator) {
+                indicator.remove();
+            }
+        }
+
+        function addErrorMessage(text) {
+            const container = document.getElementById('chatContainer');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message assistant';
+            msgDiv.innerHTML = `
+                <div class="avatar">🤖</div>
+                <div class="message-content">
+                    <div class="message-bubble">
+                        <div class="error-message">${escapeHtml(text)}</div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(msgDiv);
+            scrollToBottom();
+        }
+
+        function switchTab(msgId, tabName) {
+            const tabs = document.querySelectorAll(`#${msgId} .result-tab`);
+            tabs.forEach(tab => tab.classList.remove('active'));
+
+            const panels = document.querySelectorAll(`#${msgId} .result-panel`);
+            panels.forEach(panel => panel.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById(msgId + '_' + tabName).classList.add('active');
+
+            if (tabName === 'chart') {
+                const chartId = 'chart_' + msgId;
+                if (chartInstances[chartId]) {
+                    chartInstances[chartId].resize();
+                }
+            }
+        }
+
+        function renderChart(chartId, config) {
+            const dom = document.getElementById(chartId);
+            if (!dom) return;
+
+            if (chartInstances[chartId]) {
+                chartInstances[chartId].dispose();
+            }
+
+            const myChart = echarts.init(dom);
+            chartInstances[chartId] = myChart;
+
+            let option = {};
+
+            if (config.chart_type === 'pie' || config.chart_type === 'donut') {
+                option = {
+                    title: {
+                        text: config.title || '',
+                        subtext: config.subtitle || '',
+                        left: 'center'
+                    },
+                    tooltip: config.tooltip || { trigger: 'item' },
+                    legend: {
+                        type: 'scroll',
+                        orient: 'vertical',
+                        left: 'left',
+                        top: 'middle',
+                        data: config.legend_data || []
+                    },
+                    series: config.series || [],
+                    color: config.color || []
+                };
+            } else if (config.chart_type === 'table') {
+                return;
+            } else {
+                option = {
+                    title: {
+                        text: config.title || '',
+                        subtext: config.subtitle || '',
+                        left: 'center'
+                    },
+                    tooltip: config.tooltip || { trigger: 'axis' },
+                    legend: {
+                        data: config.legend_data || [],
+                        top: 30
+                    },
+                    grid: config.grid || {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: config.x_axis_data || [],
+                        axisLabel: {
+                            rotate: config.x_axis_data && config.x_axis_data.length > 6 ? 30 : 0
+                        }
+                    },
+                    yAxis: config.y_axis_config || { type: 'value' },
+                    series: config.series || []
+                };
+            }
+
+            myChart.setOption(option);
+
+            setTimeout(() => {
+                myChart.resize();
+            }, 200);
+        }
+
+        function formatInsights(insights) {
+            if (!insights) return '暂无洞察分析';
+
+            let html = '';
+
+            if (insights.summary) {
+                html += `<p><strong>📝 数据摘要</strong></p><p>${insights.summary}</p>`;
+            }
+
+            if (insights.key_findings && insights.key_findings.length > 0) {
+                html += `<p style="margin-top: 12px;"><strong>🔍 关键发现</strong></p>`;
+                insights.key_findings.forEach((f, i) => {
+                    html += `<p>${i + 1}. ${f}</p>`;
+                });
+            }
+
+            if (insights.trend_analysis) {
+                html += `<p style="margin-top: 12px;"><strong>📈 趋势分析</strong></p><p>${insights.trend_analysis}</p>`;
+            }
+
+            if (insights.rankings && insights.rankings.length > 0) {
+                html += `<p style="margin-top: 12px;"><strong>🏆 排名情况</strong></p>`;
+                insights.rankings.forEach(r => {
+                    html += `<p>• ${r}</p>`;
+                });
+            }
+
+            if (insights.outliers && insights.outliers.length > 0) {
+                html += `<p style="margin-top: 12px;"><strong>⚠️ 异常提示</strong></p>`;
+                insights.outliers.forEach(o => {
+                    html += `<p>• ${o}</p>`;
+                });
+            }
+
+            if (insights.business_implications && insights.business_implications.length > 0) {
+                html += `<p style="margin-top: 12px;"><strong>💡 业务启示</strong></p>`;
+                insights.business_implications.forEach((b, i) => {
+                    html += `<p>${i + 1}. ${b}</p>`;
+                });
+            }
+
+            return html || '暂无洞察分析';
+        }
+
+        function renderDataTable(queryResult) {
+            if (!queryResult || !queryResult.data || queryResult.data.length === 0) {
+                return '<p style="color: #999; padding: 20px; text-align: center;">暂无数据</p>';
+            }
+
+            const data = queryResult.data;
+            const columns = queryResult.columns || Object.keys(data[0]);
+
+            let html = '<div style="max-height: 300px; overflow-y: auto;"><table class="data-table">';
+            html += '<thead><tr>';
+            columns.forEach(col => {
+                html += `<th>${escapeHtml(col)}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+
+            const displayData = data.slice(0, 50);
+            displayData.forEach(row => {
+                html += '<tr>';
+                columns.forEach(col => {
+                    let val = row[col];
+                    if (typeof val === 'number') {
+                        val = val.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+                    }
+                    html += `<td>${val != null ? escapeHtml(String(val)) : '-'}</td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '</tbody></table></div>';
+
+            if (data.length > 50) {
+                html += `<p style="text-align: center; color: #999; padding: 10px; font-size: 12px;">共 ${data.length} 条数据，仅显示前 50 条</p>`;
+            }
+
+            return html;
+        }
+
+        function clearSession() {
+            if (!currentSessionId) {
+                currentSessionId = null;
+                document.getElementById('sessionId').textContent = '暂无';
+                const container = document.getElementById('chatContainer');
+                container.innerHTML = `
+                    <div class="message assistant">
+                        <div class="avatar">🤖</div>
+                        <div class="message-content">
+                            <div class="message-bubble">
+                                已创建新会话！有什么可以帮您分析的吗？
+                            </div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            fetch('/api/session/' + currentSessionId, {
+                method: 'DELETE'
+            })
+            .then(() => {
+                currentSessionId = null;
+                document.getElementById('sessionId').textContent = '暂无';
+                const container = document.getElementById('chatContainer');
+                container.innerHTML = `
+                    <div class="message assistant">
+                        <div class="avatar">🤖</div>
+                        <div class="message-content">
+                            <div class="message-bubble">
+                                已创建新会话！有什么可以帮您分析的吗？
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.appendChild(document.createTextNode(text));
+            return div.innerHTML;
+        }
+
+        function scrollToBottom() {
+            const container = document.getElementById('chatContainer');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        const textarea = document.getElementById('queryInput');
+        textarea.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+        });
+
+        window.addEventListener('resize', function() {
+            Object.values(chartInstances).forEach(chart => {
+                if (chart && chart.resize) {
+                    chart.resize();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
