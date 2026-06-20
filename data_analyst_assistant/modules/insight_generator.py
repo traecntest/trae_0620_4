@@ -300,16 +300,16 @@ class InsightGenerator:
                     f"建议重点关注和投入资源，保持其优势地位。"
                 )
 
-        if len(sorted_idx) >= 2:
-            bottom_idx = sorted_idx[-1]
-            bottom_name = data[bottom_idx].get(x_field, '')
-            bottom_ratio = (values[bottom_idx] / total) * 100 if total > 0 else 0
+            if len(sorted_idx) >= 2:
+                bottom_idx = sorted_idx[-1]
+                bottom_name = data[bottom_idx].get(x_field, '')
+                bottom_ratio = (values[bottom_idx] / total) * 100
 
-            if bottom_ratio < 5 and len(values) > 5:
-                implications.append(
-                    f"{bottom_name}表现相对较弱，占比仅 {bottom_ratio:.1f}%，"
-                    f"建议分析原因，考虑优化策略或资源调整。"
-                )
+                if bottom_ratio < 5 and len(values) > 5:
+                    implications.append(
+                        f"{bottom_name}表现相对较弱，占比仅 {bottom_ratio:.1f}%，"
+                        f"建议分析原因，考虑优化策略或资源调整。"
+                    )
 
         if is_time_series and len(values) >= 6:
             recent_growth = self._calculate_recent_growth(values)
