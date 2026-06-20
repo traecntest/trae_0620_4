@@ -62,23 +62,109 @@ def create_database(conn, db_name):
         cur.close()
 
 
+def split_sql_statements(sql_content):
+    """
+    将SQL文件内容分割成独立的语句
+    正确处理单引号字符串、双引号标识符、行注释、块注释
+    """
+    statements = []
+    current_statement = []
+    i = 0
+    length = len(sql_content)
+
+    while i < length:
+        char = sql_content[i]
+
+        if char == "'":
+            current_statement.append(char)
+            i += 1
+            while i < length:
+                current_statement.append(sql_content[i])
+                if sql_content[i] == "'" and (i + 1 >= length or sql_content[i + 1] != "'"):
+                    i += 1
+                    break
+                if sql_content[i] == "'" and i + 1 < length and sql_content[i + 1] == "'":
+                    current_statement.append(sql_content[i + 1])
+                    i += 2
+                    continue
+                i += 1
+            continue
+
+        if char == '"':
+            current_statement.append(char)
+            i += 1
+            while i < length:
+                current_statement.append(sql_content[i])
+                if sql_content[i] == '"':
+                    i += 1
+                    break
+                i += 1
+            continue
+
+        if char == '-' and i + 1 < length and sql_content[i + 1] == '-':
+            while i < length and sql_content[i] != '\n':
+                i += 1
+            continue
+
+        if char == '/' and i + 1 < length and sql_content[i + 1] == '*':
+            i += 2
+            while i < length - 1:
+                if sql_content[i] == '*' and sql_content[i + 1] == '/':
+                    i += 2
+                    break
+                i += 1
+            continue
+
+        if char == ';':
+            statement = ''.join(current_statement).strip()
+            if statement:
+                statements.append(statement)
+            current_statement = []
+            i += 1
+            continue
+
+        current_statement.append(char)
+        i += 1
+
+    statement = ''.join(current_statement).strip()
+    if statement:
+        statements.append(statement)
+
+    return statements
+
+
 def execute_sql_file(conn, filepath):
-    """执行SQL文件"""
+    """逐条执行SQL文件中的语句，确保每条独立执行"""
     with open(filepath, 'r', encoding='utf-8') as f:
         sql_content = f.read()
 
+    statements = split_sql_statements(sql_content)
+
+    conn.autocommit = True
     cur = conn.cursor()
-    try:
-        cur.execute(sql_content)
-        conn.commit()
-        print(f"执行SQL文件成功: {os.path.basename(filepath)}")
-    except Exception as e:
-        conn.rollback()
-        print(f"执行SQL文件失败: {os.path.basename(filepath)}")
-        print(f"错误信息: {e}")
-        raise
-    finally:
-        cur.close()
+
+    success_count = 0
+    fail_count = 0
+
+    for stmt in statements:
+        first_line = stmt.split('\n')[0].strip()[:60]
+        try:
+            cur.execute(stmt)
+            success_count += 1
+        except psycopg2.errors.DuplicateTable:
+            success_count += 1
+        except psycopg2.errors.DuplicateObject:
+            success_count += 1
+        except Exception as e:
+            fail_count += 1
+            print(f"  [警告] 语句执行失败: {first_line}...")
+            print(f"          错误: {e}")
+            conn.rollback()
+
+    cur.close()
+    conn.autocommit = False
+
+    print(f"SQL执行完成: 成功 {success_count} 条, 跳过/失败 {fail_count} 条")
 
 
 def run_data_init():

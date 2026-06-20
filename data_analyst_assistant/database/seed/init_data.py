@@ -61,12 +61,13 @@ def auto_create_database():
         schema_file = os.path.join(BASE_DIR, 'database', 'migrations', '001_create_schema.sql')
         if os.path.exists(schema_file):
             conn = psycopg2.connect(**config.DATABASE_CONFIG)
+            conn.autocommit = True
+            cur = conn.cursor()
             with open(schema_file, 'r', encoding='utf-8') as f:
                 sql_content = f.read()
-            cur = conn.cursor()
             cur.execute(sql_content)
-            conn.commit()
             cur.close()
+            conn.autocommit = False
             conn.close()
             print("数据表结构创建成功")
         else:

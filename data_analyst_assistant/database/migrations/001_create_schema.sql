@@ -5,16 +5,6 @@
 -- 扩展
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
--- 尝试创建vector扩展（pgvector），如果不可用则后续使用text类型存储嵌入向量
-DO $$
-BEGIN
-    CREATE EXTENSION IF NOT EXISTS vector;
-    RAISE NOTICE 'vector扩展已创建，嵌入向量将使用vector类型存储';
-EXCEPTION
-    WHEN OTHERS THEN
-        RAISE NOTICE 'vector扩展不可用，嵌入向量将使用text类型存储';
-END $$;
-
 -- ============================================
 -- 一、业务数据表（维度建模 - 星型模型）
 -- ============================================
@@ -181,37 +171,19 @@ CREATE TABLE IF NOT EXISTS meta_table_relations (
 );
 
 -- 示例问句库
--- 根据是否安装vector扩展，动态决定embedding_vector列的类型
-DO $$
-BEGIN
-    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') THEN
-        EXECUTE 'CREATE TABLE IF NOT EXISTS meta_example_queries (
-            id SERIAL PRIMARY KEY,
-            question TEXT NOT NULL,
-            intent VARCHAR(50),
-            metrics TEXT[],
-            dimensions TEXT[],
-            filters TEXT[],
-            target_sql TEXT,
-            chart_type VARCHAR(30),
-            embedding_vector vector(1536),
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )';
-    ELSE
-        EXECUTE 'CREATE TABLE IF NOT EXISTS meta_example_queries (
-            id SERIAL PRIMARY KEY,
-            question TEXT NOT NULL,
-            intent VARCHAR(50),
-            metrics TEXT[],
-            dimensions TEXT[],
-            filters TEXT[],
-            target_sql TEXT,
-            chart_type VARCHAR(30),
-            embedding_vector TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )';
-    END IF;
-END $$;
+-- embedding_vector使用TEXT类型存储，兼容所有PostgreSQL环境（无需pgvector扩展）
+CREATE TABLE IF NOT EXISTS meta_example_queries (
+    id SERIAL PRIMARY KEY,
+    question TEXT NOT NULL,
+    intent VARCHAR(50),
+    metrics TEXT[],
+    dimensions TEXT[],
+    filters TEXT[],
+    target_sql TEXT,
+    chart_type VARCHAR(30),
+    embedding_vector TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 
 -- ============================================
 -- 三、系统运行时表
