@@ -79,33 +79,37 @@ class QueryPlanner:
         return plan
 
     def _determine_tables(self, plan: AnalysisPlan, nlu_result: NLUResult):
-        """确定需要查询的表"""
-        tables = set()
-        tables.add('fact_sales')
+        """确定需要查询的表，确保fact_sales始终为第一个元素"""
+        fact_table = 'fact_sales'
+        dim_tables = set()
 
         for dim in nlu_result.dimensions:
             dim_code = dim.get('code', '')
             if dim_code == 'date':
-                tables.add('dim_date')
+                dim_tables.add('dim_date')
             elif dim_code == 'region':
-                tables.add('dim_region')
+                dim_tables.add('dim_region')
             elif dim_code == 'product':
-                tables.add('dim_product')
+                dim_tables.add('dim_product')
             elif dim_code == 'customer':
-                tables.add('dim_customer')
+                dim_tables.add('dim_customer')
 
         for f in nlu_result.filters:
             dim_code = f.get('dimension', '')
             if dim_code == 'region':
-                tables.add('dim_region')
+                dim_tables.add('dim_region')
             elif dim_code == 'product':
-                tables.add('dim_product')
+                dim_tables.add('dim_product')
             elif dim_code == 'customer':
-                tables.add('dim_customer')
+                dim_tables.add('dim_customer')
             elif dim_code == 'date':
-                tables.add('dim_date')
+                dim_tables.add('dim_date')
 
-        plan.tables = list(tables)
+        if nlu_result.time_range:
+            dim_tables.add('dim_date')
+
+        ordered_tables = [fact_table] + sorted(dim_tables)
+        plan.tables = ordered_tables
 
     def _build_joins(self, plan: AnalysisPlan):
         """构建JOIN条件"""
@@ -247,11 +251,11 @@ class QueryPlanner:
             return None
 
         if dimension == 'region':
-            return f"dr.region_name LIKE '%{value}%' OR dr.province LIKE '%{value}%' OR dr.city LIKE '%{value}%'"
+            return f"(dr.region_name LIKE '%{value}%' OR dr.province LIKE '%{value}%' OR dr.city LIKE '%{value}%')"
         elif dimension == 'product':
-            return f"dp.category LIKE '%{value}%' OR dp.sub_category LIKE '%{value}%' OR dp.brand LIKE '%{value}%'"
+            return f"(dp.category LIKE '%{value}%' OR dp.sub_category LIKE '%{value}%' OR dp.brand LIKE '%{value}%')"
         elif dimension == 'customer':
-            return f"dc.customer_type LIKE '%{value}%' OR dc.level LIKE '%{value}%'"
+            return f"(dc.customer_type LIKE '%{value}%' OR dc.level LIKE '%{value}%')"
         elif dimension == 'channel':
             return f"fs.sales_channel = '{value}'"
 
@@ -332,11 +336,12 @@ class QueryPlanner:
         select_clause = "SELECT " + ", ".join(plan.select_fields)
         sql_parts.append(select_clause)
 
-        from_clause = "FROM fact_sales fs"
-        sql_parts.append(from_clause)
+        sql_parts.append("FROM fact_sales fs")
 
         for join in plan.joins:
             target = join['target_table']
+            if target == 'fact_sales':
+                continue
             alias = self._get_table_alias(target)
             join_clause = (
                 f"JOIN {target} {alias} "
@@ -345,7 +350,11 @@ class QueryPlanner:
             sql_parts.append(join_clause)
 
         if 'dim_date' in plan.tables:
-            has_date_join = any(j.get('target_table') == 'dim_date' for j in plan.joins)
+            has_date_join = any(
+                j.get('target_table') == 'dim_date'
+                for j in plan.joins
+                if j.get('target_table') != 'fact_sales'
+            )
             if not has_date_join:
                 sql_parts.append("JOIN dim_date dd ON fs.date_id = dd.date_id")
 
