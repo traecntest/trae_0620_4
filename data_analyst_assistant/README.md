@@ -40,6 +40,7 @@ data_analyst_assistant/
 ├── app.py                      # 主应用入口
 ├── requirements.txt            # Python依赖
 ├── .env.example                # 环境变量示例
+├── README.md                   # 项目文档
 ├── config/
 │   └── settings.py             # 配置管理
 ├── modules/
@@ -56,9 +57,11 @@ data_analyst_assistant/
 │   └── database.py             # 数据库工具
 ├── database/
 │   ├── migrations/
-│   │   └── 001_create_schema.sql  # 数据库Schema
+│   │   ├── 000_create_database.sql  # 创建数据库SQL
+│   │   └── 001_create_schema.sql    # 数据库表结构Schema
 │   └── seed/
-│       └── init_data.py        # 测试数据初始化
+│       ├── setup_database.py   # 一键数据库初始化脚本（推荐）
+│       └── init_data.py        # 测试数据初始化脚本
 └── frontend/
     └── index.html              # 前端界面
 ```
@@ -78,21 +81,40 @@ copy .env.example .env
 
 ### 2. 初始化数据库
 
-首先创建PostgreSQL数据库：
+**方式一：一键自动初始化（推荐）**
 
-```sql
-CREATE DATABASE data_analyst;
-```
-
-然后执行数据库Schema和数据初始化：
+只需运行一条命令，系统会自动完成：创建数据库 -> 建表 -> 插入测试数据 -> 初始化元数据
 
 ```bash
-# 执行建表SQL
+python database/seed/setup_database.py
+```
+
+**方式二：分步手动初始化**
+
+如果你更喜欢手动控制每一步：
+
+```bash
+# 步骤1：创建数据库
+psql -U postgres -f database/migrations/000_create_database.sql
+
+# 步骤2：创建表结构
 psql -U postgres -d data_analyst -f database/migrations/001_create_schema.sql
 
-# 生成测试数据
+# 步骤3：生成测试数据
 python database/seed/init_data.py
 ```
+
+> **注意**：`init_data.py` 脚本已内置智能初始化功能，如果数据库或表不存在，会自动创建。
+
+### 数据库初始化会完成以下工作：
+- ✅ 创建 `data_analyst` 数据库（如不存在）
+- ✅ 创建所有数据表（维度表、事实表、元数据表、系统表）
+- ✅ 生成过去2年的时间维度数据
+- ✅ 生成华东区4省1市的地区维度
+- ✅ 生成20个产品（电子产品/家电/服装/食品饮料）
+- ✅ 生成200个客户数据
+- ✅ 生成数万条销售明细
+- ✅ 初始化完整的业务指标和维度元数据
 
 ### 3. 启动服务
 

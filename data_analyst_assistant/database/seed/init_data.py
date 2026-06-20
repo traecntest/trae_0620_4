@@ -1,20 +1,80 @@
 """
 数据初始化脚本
-生成测试数据：维度表、事实表、元数据
+自动完成：创建数据库 -> 执行建表SQL -> 生成测试数据：维度表、事实表、元数据
 """
 import os
 import sys
 import random
 import psycopg2
+from psycopg2 import sql
 from datetime import date, timedelta
 from decimal import Decimal
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, BASE_DIR)
 from config.settings import config
 
 
-def get_db_connection():
-    return psycopg2.connect(**config.DATABASE_CONFIG)
+def get_db_connection(database=None):
+    db_config = config.DATABASE_CONFIG.copy()
+    if database:
+        db_config['database'] = database
+    try:
+        conn = psycopg2.connect(**db_config)
+        return conn
+    except psycopg2.OperationalError as e:
+        if 'does not exist' in str(e) or '不存在' in str(e):
+            print(f"数据库 '{config.DATABASE_CONFIG['database']}' 不存在，正在自动创建...")
+            auto_create_database()
+            return psycopg2.connect(**config.DATABASE_CONFIG)
+        else:
+            print(f"\n连接数据库失败: {e}")
+            print("\n请检查:")
+            print("  1. PostgreSQL服务是否已启动")
+            print("  2. .env文件中的数据库连接配置是否正确")
+            print("  3. 用户名和密码是否正确")
+            sys.exit(1)
+
+
+def auto_create_database():
+    """自动创建数据库"""
+    db_config = config.DATABASE_CONFIG.copy()
+    db_config['database'] = 'postgres'
+    db_name = config.DATABASE_CONFIG['database']
+
+    try:
+        conn = psycopg2.connect(**db_config)
+        conn.autocommit = True
+        cur = conn.cursor()
+
+        cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (db_name,))
+        if cur.fetchone() is None:
+            cur.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(db_name)))
+            print(f"数据库 '{db_name}' 创建成功")
+        else:
+            print(f"数据库 '{db_name}' 已存在")
+
+        cur.close()
+        conn.close()
+
+        print("正在创建数据表结构...")
+        schema_file = os.path.join(BASE_DIR, 'database', 'migrations', '001_create_schema.sql')
+        if os.path.exists(schema_file):
+            conn = psycopg2.connect(**config.DATABASE_CONFIG)
+            with open(schema_file, 'r', encoding='utf-8') as f:
+                sql_content = f.read()
+            cur = conn.cursor()
+            cur.execute(sql_content)
+            conn.commit()
+            cur.close()
+            conn.close()
+            print("数据表结构创建成功")
+        else:
+            print(f"警告: 未找到Schema文件 {schema_file}")
+
+    except Exception as e:
+        print(f"创建数据库失败: {e}")
+        raise
 
 
 def init_dim_date(conn):
